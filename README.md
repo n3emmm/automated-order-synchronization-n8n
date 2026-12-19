@@ -1,6 +1,8 @@
-# Automated Order Synchronization System
+# Order synchronization with n8n
 
-An importable, inactive n8n workflow that mirrors REST orders into the five managed columns of an Orders worksheet. The shipped configuration connects only to a loopback mock. No external accounts or dependencies are required for the mock or unit tests.
+Keep a worksheet in sync with a paginated order API. Match orders by ID, update changed rows and retry temporary failures. The inactive export uses a local simulator for both the supplier and the sheet. You can run it without external accounts.
+
+[Workflow JSON](workflow.json) · [Architecture](ARCHITECTURE.md) · [Test evidence](TESTS.md) · [Local setup](#run-locally) · [دليل عربي](GUIDE-AR.md)
 
 ![Order synchronization portfolio cover](assets/cover.jpg)
 
