@@ -1,18 +1,20 @@
 # Order synchronization with n8n
 
-Keep a worksheet in sync with a paginated order API. Match orders by ID, update changed rows and retry temporary failures. The inactive export uses a local simulator for both the supplier and the sheet. You can run it without external accounts.
-
-[Workflow JSON](workflow.json) · [Architecture](ARCHITECTURE.md) · [Test evidence](TESTS.md) · [Local setup](#run-locally) · [دليل عربي](GUIDE-AR.md)
-
-![Order synchronization portfolio cover](assets/cover.jpg)
-
-## Workflow overview
+A repeated API import can duplicate spreadsheet rows. This standalone n8n workflow matches order IDs and writes only changes to a simulated sheet. [NEXORA](https://github.com/n3emmm/nexora-business-operations-platform) instead records sales, costs and recovery checkpoints in SQLite.
 
 ![Local n8n editor showing the order synchronization workflow](assets/workflow.png)
 
+## Quick start
+
+Run `node --test tests/sync.test.cjs` locally. For a visual run, start `python3 mock.py` and import [workflow.json](workflow.json) in local n8n. [Setup](#run-locally) · [بالعربي](GUIDE-AR.md) · [Architecture](ARCHITECTURE.md)
+
+## Verification scope
+
+14 offline checks and five n8n 2.20.0 executions passed against loopback fixtures. The supplier and sheet are simulated. No live store or Google account was tested. [Evidence](TESTS.md)
+
 ## Local verification
 
-This personal portfolio project was exercised by the author in a local Node.js-based n8n installation with simulated store and Sheets endpoints. The first synchronization read 250 synthetic orders across five pages. Repeating the sync produced no duplicates. Changing one order updated its row and skipped the other 249. Local checks also covered HTTP 429 handling, recovery after an interrupted write and stopping on HTTP 403.
+This personal portfolio project was exercised by the author in a local Node.js-based n8n installation with simulated store and Sheets endpoints. The first synchronization read 250 synthetic orders across five pages. Repeating the sync produced no duplicates. In a separate six-page run, the fixture changed one order and appended an invalid record. After transient write failures, the next run updated one row, skipped 249 and rejected one. Its status was partial. Local checks also covered HTTP 429 handling, recovery after an interrupted write and stopping on HTTP 403.
 
 ![Local synchronization results](assets/local-results.png)
 
