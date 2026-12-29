@@ -17,7 +17,7 @@ try:
         cmd('import:workflow','--input='+str(w))
         def run():
             lab.calls.clear()
-            raw=cmd('execute','--id=OrderSyncLocalV1','--rawOutput')
+            raw=cmd('execute','--id=OrderSyncLocalV2','--rawOutput')
             pos=re.search(r'(?m)^\{\s*"data"\s*:',raw)
             assert pos,raw[-2000:]
             result=json.JSONDecoder().raw_decode(raw[pos.start():])[0]['data']['resultData']
@@ -40,6 +40,7 @@ try:
         assert sum(op=='write' for op,t in lab.calls)==3
         d=run()
         assert d['updated']==1 and d['failed']==1 and lab.rows[1][1]=='shipped' and len(lab.rows)==251
+        assert d['logged']==1 and lab.log[1][:4]==['ORD-0001','status','paid','shipped']
         lab.faults['page']=[403]
         e=run()
         assert e['fatal']=='authentication_403' and len(lab.calls)==1

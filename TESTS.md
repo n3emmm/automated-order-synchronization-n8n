@@ -1,4 +1,10 @@
-# Verification record — 2026-11-24
+# V2 verification · 2026-12-29
+
+- `node --test tests/sync.test.cjs tests/log.test.cjs` passed 18 tests including replay, missing log header, conflicting writes and fixed retries.
+- `python3 tests/loopback.py` exercised generated workflow expressions against the Python HTTP double. First run added 250. A 503 followed by a lost write response yielded 1 update, 249 skipped and 2 log entries. Replay skipped all 250 with zero writes.
+- These checks use Node to evaluate workflow JavaScript. They skip wait durations and do not validate n8n runtime behavior, real credentials or Google Sheets. Run tests/engine.py separately with n8n installed.
+
+# Historical V1 verification record — 2026-11-24
 
 Tested the shipped workflow with n8n CLI 2.20.0 (official Linux image filesystem and JavaScript runner), a fresh SQLite profile, Python 3.12.14 and a local HTTP mock. No real Google or store accounts. Node.js v24.22.3 ran 14 programmatic tests. Actual commands are in README. Raw outcomes: [unit](tests/results/unit.txt), [engine](tests/results/engine.txt).
 

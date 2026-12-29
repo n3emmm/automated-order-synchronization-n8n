@@ -14,6 +14,7 @@ class Lab(ThreadingHTTPServer):
     def __init__(self, port=18765):
         super().__init__(('127.0.0.1', port), Handler)
         self.orders = json.loads((ROOT/'fixtures/orders.json').read_text())
+        self.log = [['order_id','field','old_value','new_value','changed_at']]
         self.rows = [HEADER.copy()]
         self.faults = {'page': [], 'index': [], 'write': []}
         self.calls = []
@@ -37,7 +38,7 @@ class Handler(BaseHTTPRequestHandler):
         import time
         lab = self.server
         url = urlsplit(self.path)
-        op = {('GET','/orders'):'page',('GET',SHEET+'/Orders!A1:E'):'index',
+        op = {('GET','/orders'):'page',('GET',SHEET+':batchGet'):'index',
               ('POST',SHEET+':batchUpdate'):'write'}.get((self.command,url.path))
         if not op:
             return self.reply(404,{})
@@ -58,22 +59,26 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200,dict(orders=lab.orders[offset:end],
                      next_cursor=str(end) if end<len(lab.orders) else None))
             if op=='index':
-                return self.reply(200,{'values':lab.rows})
+                if parse_qs(url.query).get('ranges') != ['Orders!A1:E',"'Change Log'!A1:E"]:
+                    return self.reply(400,{})
+                return self.reply(200,{'valueRanges':[{'values':lab.rows},{'values':lab.log}]})
             try:
                 body=json.loads(self.rfile.read(int(self.headers['Content-Length'])))
                 assert body['valueInputOption']=='RAW'
                 updates=[]
                 for entry in body['data']:
-                    match=re.fullmatch(r'Orders!A(\d+):E\1',entry['range'])
+                    tab,address=entry['range'].split('!')
+                    target={'Orders':lab.rows,"'Change Log'":lab.log}[tab]
+                    match=re.fullmatch(r'A(\d+):E\1',address)
                     assert match and int(match[1])>=2
                     row,=entry['values']
                     assert len(row)==5 and all(isinstance(x,str) for x in row)
-                    updates.append((int(match[1]),row))
+                    updates.append((target,int(match[1]),row))
             except (ValueError,TypeError,KeyError,AssertionError):
                 return self.reply(400,{})
-            for n,row in updates:
-                while len(lab.rows)<n: lab.rows.append([])
-                lab.rows[n-1]=row
+            for target,n,row in updates:
+                while len(target)<n: target.append([])
+                target[n-1]=row
             if fault=='drop_after_commit':
                 self.close_connection=True
                 return

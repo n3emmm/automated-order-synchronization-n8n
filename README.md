@@ -1,4 +1,18 @@
-# Order synchronization with n8n
+# Order synchronization with n8n · V2
+
+## Which order changed?
+
+V2 records one row per changed business field in a separate **Change Log** tab. Filter by order ID to review the old value, new value and UTC detection time. A new order or an unchanged replay creates no log rows. The run report counts confirmed field changes in `logged`.
+
+| order_id | field | old_value | new_value | changed_at |
+|---|---|---|---|---|
+| ORD-0001 | status | paid | shipped | 2026-12-29T12:00:00.000Z |
+| ORD-0001 | total_minor | 120 | 300 | 2026-12-29T12:00:00.000Z |
+
+Illustrative timestamps. Run `python3 tests/loopback.py` for this two-field demo using simulated data, a 503 and an interrupted response. Inspect [the V2 test notes](TESTS.md).
+
+**Upgrade** Import V2 separately with scheduling off. Back up the spreadsheet. Create **Change Log** in the same spreadsheet with the exact five headers shown above in A1:E1 and enough empty rows. Keep both tabs under one writer. To roll back, stop V2, wait for in-flight writes, and restore the prior workflow and mock together. Preserve the log for review. V1 does not maintain it.
+
 
 A repeated API import can duplicate spreadsheet rows. This standalone n8n workflow matches order IDs and writes only changes to a simulated sheet. [NEXORA](https://github.com/n3emmm/nexora-business-operations-platform) instead records sales, costs and recovery checkpoints in SQLite.
 
@@ -6,11 +20,11 @@ A repeated API import can duplicate spreadsheet rows. This standalone n8n workfl
 
 ## Quick start
 
-Run `node --test tests/sync.test.cjs` locally. For a visual run, start `python3 mock.py` and import [workflow.json](workflow.json) in local n8n. [Setup](#run-locally) · [بالعربي](GUIDE-AR.md) · [Architecture](ARCHITECTURE.md)
+Run `node --test tests/sync.test.cjs tests/log.test.cjs` locally. For a visual run, start `python3 mock.py` and import [workflow.json](workflow.json) in local n8n. [Setup](#run-locally) · [بالعربي](GUIDE-AR.md) · [Architecture](ARCHITECTURE.md)
 
 ## Verification scope
 
-14 offline checks and five n8n 2.20.0 executions passed against loopback fixtures. The supplier and sheet are simulated. No live store or Google account was tested. [Evidence](TESTS.md)
+Historical V1 evidence only. 14 offline checks and five n8n 2.20.0 executions passed against loopback fixtures. The supplier and sheet are simulated. No live store or Google account was tested. [Evidence](TESTS.md)
 
 ## Local verification
 
@@ -33,7 +47,7 @@ The default origin is 127.0.0.1:18765 **from the n8n process**. For Docker on yo
 ## Run the tests
 
 ```sh
-node --test tests/sync.test.cjs
+node --test tests/sync.test.cjs tests/log.test.cjs
 python3 tests/engine.py
 ```
 

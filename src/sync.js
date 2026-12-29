@@ -2,6 +2,10 @@
 function transition(s, response, now = Date.now()) {
   const headers = ['order_id', 'status', 'total_minor', 'currency', 'updated_at'];
   const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const confirm = entry => {
+    s.counts[entry.kind]++;
+    s.logged += entry.changes.length;
+  };
   const stop = reason => {
     s.fatal = reason;
     s.op = 'done';
@@ -73,7 +77,10 @@ function transition(s, response, now = Date.now()) {
     return s;
   }
   if (s.op === 'index' || s.op === 'verify') {
-    const rows = body?.values;
+    const rows = body?.valueRanges?.[0]?.values;
+    const log = body?.valueRanges?.[1]?.values;
+    const logHeader = ['order_id','field','old_value','new_value','changed_at'];
+    if (!Array.isArray(log) || !equal(log[0],logHeader)) return stop('invalid_log_header');
     if (!Array.isArray(rows) || !equal(rows[0],headers)) return stop('invalid_sheet_header');
     const index = new Map();
     for (let i=1; i<rows.length; i++) {
@@ -87,7 +94,9 @@ function transition(s, response, now = Date.now()) {
       const pending = [];
       for (const entry of s.batch) {
         const actual = rows[entry.row-1] || [];
-        if (equal(actual,entry.values)) s.counts[entry.kind]++;
+        const saved = entry.changes.map(c => log[c.row-1] ?? []);
+        if (equal(actual,entry.values) && saved.every((v,i) => equal(v,entry.changes[i].values))) confirm(entry);
+        else if (saved.some(v => !equal(v,[]))) return stop('writer_conflict');
         else if (!equal(actual,entry.before)) return stop('writer_conflict');
         else pending.push(entry);
       }
@@ -98,24 +107,35 @@ function transition(s, response, now = Date.now()) {
       } else { s.batch = pending; s.op = 'write'; s.attempt = s.writeAttempt + 1; }
       return s;
     }
-    let end = rows.length;
+    let end = rows.length, logEnd = log.length;
+    const timestamp = new Date(now).toISOString();
     for (const values of Object.values(s.orders)) {
       if (!values) continue;
       const found = index.get(values[0]);
       const before = found ? rows[found-1] : [];
       if (equal(before,values)) s.counts.skipped++;
-      else s.queue.push({row: found || ++end, values, before, kind: found ? 'updated' : 'added'});
+      else {
+        const changes = [];
+        // updated_at is source metadata. Audit business fields only.
+        if (found) for (const i of [1,2,3]) {
+          if (before[i] !== values[i]) changes.push({
+            row: ++logEnd,
+            values: [values[0], headers[i], String(before[i] ?? ''), values[i], timestamp]
+          });
+        }
+        s.queue.push({row: found || ++end, values, before, changes, kind: found ? 'updated' : 'added'});
+      }
     }
     delete s.orders;
     selectBatch();
     return s;
   }
   // A success response with an incomplete acknowledgement also needs reconciliation.
-  if (body?.totalUpdatedRows !== s.batch.length) {
+  if (body?.totalUpdatedRows !== s.batch.reduce((n,e) => n+1+e.changes.length,0)) {
     s.writeAttempt = s.attempt;
     next('verify');
   } else {
-    for (const entry of s.batch) s.counts[entry.kind]++;
+    for (const entry of s.batch) confirm(entry);
     selectBatch();
   }
   return s;

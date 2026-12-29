@@ -10,7 +10,8 @@ const source = fs.readFileSync(path.join(root,'src/sync.js'),'utf8');
 const apply = new Function(source+'\nreturn transition')();
 const initial = () => new Function(node('Configuration').parameters.jsCode)()[0].json;
 const header = ['order_id','status','total_minor','currency','updated_at'];
-const ok = body => ({statusCode:200,body});
+const ok = body => ({statusCode:200,body:body.values ? {valueRanges:[body,
+  {values:[['order_id','field','old_value','new_value','changed_at']]}]} : body});
 function planned(records,rows=[header]){
   const s=initial();
   apply(s,ok({orders:records,next_cursor:null}));
